@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vehicle inspection checklist</title>
+<meta name="claude:search" content="A mobile-friendly used car inspection checklist for buying, flipping and salvage auction cars. You mark each item Pass, Fail or N/A, log tire tread and brake pad depth, add notes, repair costs and photos, and see recon cost and profit add up. It saves inspections in the browser and exports a printable PDF report, like a dealer pre-purchase inspection form.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--soft:light-dark(#f3f3f1,#1b1e23);--ink:light-dark(#16181c,#eceef1);--mute:light-dark(#5d6169,#9aa0a8);--line:light-dark(#dedfe2,#2c3037);--acc:#d62f2f;--pass:#1d8a4e;--fail:#d62f2f;--na:#7a7f87;--warn:#c77700}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:900px;margin:0 auto;padding:0 16px}
+#report{display:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:#16181c;color:#fff;padding:18px 0 16px;border-bottom:4px solid var(--acc)}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header h1{font-size:34px}
+header p{margin:2px 0 0;color:#b9bec6;font-size:14px}
+.tb{display:flex;flex-wrap:wrap;gap:8px}
+.tb button,.tb select{min-height:44px;border-radius:8px;border:1px solid #3a3f47;background:#22262c;color:#fff;padding:0 14px}
+.tb .pri{background:var(--acc);border-color:var(--acc);font-weight:600}
+.tb select{max-width:260px}
+</style>
+<header>
+  <div class="wrap">
+    <div>
+      <h1>Vehicle inspection</h1>
+      <p>Purchase &amp; salvage checklist · saves on this device</p>
+    </div>
+    <div class="tb">
+      <select id="pick" aria-label="Saved inspections"></select>
+      <button id="new">New</button>
+      <button id="pdf" class="pri">Export PDF</button>
+    </div>
+  </div>
+</header>
+
+<style>
+.info{padding:18px 0 6px}
+.type{display:flex;gap:0;margin-bottom:14px;border:1px solid var(--line);border-radius:10px;overflow:hidden;width:max-content;max-width:100%}
+.type button{min-height:44px;padding:0 18px;border:0;background:transparent;font-weight:600}
+.type button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.grid label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:3px}
+.grid input,.grid select{min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 10px;color:var(--ink)}
+.grid .w2{grid-column:span 2}
+@media(max-width:400px){.grid .w2{grid-column:span 1}}
+</style>
+<section class="info wrap">
+  <div class="type" role="group" aria-label="Inspection type">
+    <button data-type="retail" aria-pressed="true">Clean / retail</button>
+    <button data-type="salvage" aria-pressed="false">Salvage (Copart / IAAI)</button>
+  </div>
+  <div class="grid">
+    <label>Year<input id="f-year" data-k="year" inputmode="numeric"></label>
+    <label>Make<input id="f-make" data-k="make"></label>
+    <label>Model<input id="f-model" data-k="model"></label>
+    <label>Trim<input id="f-trim" data-k="trim"></label>
+    <label class="w2">VIN<input id="f-vin" data-k="vin" autocapitalize="characters" spellcheck="false"></label>
+    <label>Mileage<input id="f-miles" data-k="miles" inputmode="numeric"></label>
+    <label>Stock / Lot #<input id="f-lot" data-k="lot"></label>
+    <label>Source<input id="f-source" data-k="source" placeholder="Copart, IAAI, private…"></label>
+    <label>Title<select id="f-title" data-k="title"><option></option><option>Clean</option><option>Salvage</option><option>Rebuilt</option><option>Flood</option><option>Certificate of destruction</option><option>Other</option></select></label>
+    <label>Tire size<input id="f-tires" data-k="tires" placeholder="215/45R17"></label>
+    <label>Inspector<input id="f-insp" data-k="insp"></label>
+    <label>Date<input id="f-date" data-k="date" type="date"></label>
+    <label>Price / bid $<input id="f-price" data-k="price" inputmode="decimal"></label>
+    <label>Est. resale $<input id="f-value" data-k="value" inputmode="decimal"></label>
+  </div>
+</section>
+
+<style>
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 0}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:15px}
+.prog{flex:1 1 160px;height:8px;border-radius:4px;background:var(--soft);overflow:hidden;display:flex}
+.prog i{display:block;height:100%}
+.ct b{font-weight:600}
+.cp{color:var(--pass)}.cf{color:var(--fail)}.cn{color:var(--na)}
+</style>
+<div class="bar"><div class="wrap">
+  <div class="prog" id="prog"></div>
+  <span class="ct" id="counts"></span>
+</div></div>
+
+<style>
+main{padding:8px 0 24px}
+details.sec{border-bottom:1px solid var(--line)}
+details.sec summary{list-style:none;display:flex;align-items:center;gap:10px;padding:14px 0;cursor:pointer}
+details.sec summary::-webkit-details-marker{display:none}
+details.sec summary h2{font-size:24px;flex:1}
+details.sec summary .tag{font-size:12px;background:var(--acc);color:#fff;border-radius:4px;padding:1px 6px;font-weight:600}
+details.sec summary .sc{font-size:14px;color:var(--mute);white-space:nowrap}
+details.sec summary .chev{width:12px;height:12px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);margin:0 4px 4px}
+details[open].sec summary .chev{transform:rotate(225deg);margin-bottom:-4px}
+.allp{min-height:36px;border:1px solid var(--line);border-radius:8px;background:transparent;padding:0 12px;font-size:14px;margin:0 0 8px}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:9px 0 9px 10px;border-top:1px solid var(--line);border-left:4px solid transparent}
+.it.s-p{border-left-color:var(--pass)}.it.s-f{border-left-color:var(--fail);background:color-mix(in srgb,var(--fail) 6%,transparent)}.it.s-n{border-left-color:var(--na)}
+.nm{font-size:16px}
+.ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.meas{display:flex;align-items:center;gap:3px;font-size:14px;color:var(--mute)}
+.meas input{width:64px;min-height:40px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);text-align:center;color:var(--ink)}
+.meas input.low{border-color:var(--warn);color:var(--warn);font-weight:600}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{min-height:40px;min-width:48px;border:0;background:transparent;font-size:14px;font-weight:600;padding:0 8px;color:var(--mute)}
+.seg button+button{border-left:1px solid var(--line)}
+.s-p .seg [data-s=p]{background:var(--pass);color:#fff}
+.s-f .seg [data-s=f]{background:var(--fail);color:#fff}
+.s-n .seg [data-s=n]{background:var(--na);color:#fff}
+.more{min-height:40px;min-width:44px;border:1px solid var(--line);border-radius:8px;background:transparent;font-size:14px;color:var(--mute)}
+.more.has{color:var(--ink);border-color:var(--ink)}
+.det{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:8px;padding:4px 8px 4px 0}
+.det textarea{min-height:64px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px;resize:vertical;color:var(--ink)}
+.det .side{display:flex;flex-direction:column;gap:8px}
+.det .cost{display:flex;align-items:center;border:1px solid var(--line);border-radius:8px;padding-left:8px;color:var(--mute);background:var(--bg)}
+.det .cost input{width:100%;min-height:42px;border:0;background:transparent;font-size:16px;padding:0 6px;color:var(--ink)}
+.ph{display:flex;align-items:center;justify-content:center;min-height:42px;border:1px dashed var(--mute);border-radius:8px;font-size:14px;cursor:pointer;color:var(--ink)}
+.ph input{position:absolute;width:1px;height:1px;opacity:0}
+.thumbs{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+.thumbs div{position:relative}
+.thumbs img{width:84px;height:84px;object-fit:cover;border-radius:6px;display:block}
+.thumbs button{position:absolute;top:-6px;right:-6px;width:26px;height:26px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font-size:14px;line-height:1}
+@media(max-width:560px){.it{grid-template-columns:minmax(0,1fr)}.ctl{justify-content:flex-start}.det{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="wrap" id="list"></main>
+
+<style>
+.sum{background:var(--soft);padding:22px 0 30px;border-top:1px solid var(--line)}
+.sum h2{font-size:30px;margin-bottom:12px}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:18px}
+.big div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.big span{display:block;font-size:13px;color:var(--mute)}
+.big b{font:700 30px/1.1 "Barlow Condensed",sans-serif}
+.fails{list-style:none;margin:0 0 18px;padding:0}
+.fails li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.fails small{display:block;color:var(--mute)}
+.extra{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.extra label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:3px}
+.extra textarea,.extra input,.extra select{min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 10px;color:var(--ink)}
+.extra .full{grid-column:1/-1}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.tools button,.tools label{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 14px;display:inline-flex;align-items:center;font-size:15px;cursor:pointer}
+.tools .del{color:var(--fail);border-color:var(--fail)}
+.tools input{position:absolute;width:1px;height:1px;opacity:0}
+</style>
+<section class="sum"><div class="wrap">
+  <h2>Summary</h2>
+  <div class="big" id="big"></div>
+  <ul class="fails" id="fails"></ul>
+  <div class="extra">
+    <label class="full">Overall notes<textarea id="f-notes" rows="3"></textarea></label>
+    <label>Decision<select id="f-decision"><option></option><option>Buy</option><option>Buy at max bid</option><option>Buy after repairs</option><option>Pass</option></select></label>
+    <label>Max bid $<input id="f-maxbid" inputmode="decimal"></label>
+    <label>Signed by<input id="f-sign"></label>
+  </div>
+  <div class="tools">
+    <button id="backup">Back up all (JSON)</button>
+    <label>Restore backup<input type="file" id="restore" accept="application/json,.json"></label>
+    <button id="del" class="del">Delete this inspection</button>
+  </div>
+</div></section>
+
+<style>
+#note{position:fixed;inset:auto 12px 12px 12px;max-width:520px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:12px;padding:14px 16px;z-index:20;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+#note button{margin-top:10px;min-height:40px;border-radius:8px;border:0;padding:0 14px;background:var(--acc);color:#fff;font-weight:600}
+</style>
+<div id="note" hidden role="status"><div id="noteT"></div><button id="noteX">OK</button></div>
+
+<style>
+@media print{
+  body>*:not(#report){display:none!important}
+  #report{display:block!important}
+  @page{margin:12mm}
+}
+.rep{color:#000;background:#fff;font:11px/1.35 Barlow,Arial,sans-serif}
+.rep h1{font-size:24px;margin-bottom:4px;color:#000}
+.rep h2{font-size:16px;margin:14px 0 4px;border-bottom:2px solid #000;padding-bottom:2px;color:#000}
+.rep h3{font-size:13px;margin:10px 0 2px;color:#000}
+.rep table{width:100%;border-collapse:collapse}
+.rep td,.rep th{border-bottom:1px solid #ccc;padding:3px 4px;text-align:left;vertical-align:top}
+.rep th{font-size:10px;color:#444}
+.rep .kv td:nth-child(odd){color:#555;width:16%}
+.rep .F{color:#c00;font-weight:700}
+.rep .P{color:#176b3c}
+.rep img{width:130px;height:98px;object-fit:cover;margin:3px 4px 0 0}
+.rep tr{break-inside:avoid}
+.rep .sig{margin-top:28px;display:flex;gap:40px}
+.rep .sig div{flex:1;border-top:1px solid #000;padding-top:3px}
+</style>
+<div id="report" class="rep"></div>
+
+<script>
+{
+const S=[
+ {id:'id',t:'Title, VIN & keys',items:[
+  'VIN matches: dash, door jamb & title','Title brand verified','Mileage consistent with wear','Keys / fob count & function','Theft signs (punched locks, broken column)']},
+ {id:'ext',t:'Exterior body',items:[
+  'Paint & clear coat','Previous repair signs (overspray, mismatch, sanding marks)','Panel gaps & body lines','Front bumper & grille','Rear bumper','Hood','Trunk / liftgate & release','Doors, hinges & seals','Fenders & quarter panels','Roof & pillars','Side mirrors','Emblems, trim & moldings','Windshield','Side & rear glass','Fuel door & cap','Rust (rockers, arches, door bottoms)']},
+ {id:'lt',t:'Lights',items:[
+  'Headlights low beam','Headlights high beam','Headlight housings (clear, no moisture)','Fog lights','Turn signals & hazards','Brake lights & 3rd brake light','Tail lights','Reverse lights','License plate lights','Interior, dome & trunk lights']},
+ {id:'wt',t:'Wheels, tires & brakes',items:[
+  ['LF tire tread','/32',4],['RF tire tread','/32',4],['LR tire tread','/32',4],['RR tire tread','/32',4],
+  'Tires match per axle (size, brand)','Tire age (DOT date) & sidewalls','Wheels (curb rash, bends, cracks)','Lug nuts & wheel lock key',
+  ['LF brake pad','mm',3],['RF brake pad','mm',3],['LR brake pad','mm',3],['RR brake pad','mm',3],
+  'Rotors (scoring, lip, pulsation)','Spare, jack or inflator kit']},
+ {id:'in',t:'Interior',items:[
+  'Warning lights at key-on (bulb check, then off)','Gauges & cluster','Seats (tears, stains, wear)','Seat adjust (manual / power)','Seatbelts, buckles & retraction','Headliner & pillar trims','Carpet & floor mats','Dashboard & door panels','Power windows','Power locks & door handles','Inside mirror & sun visors',
+  ['A/C vent temperature','°F',null,50],'Heater','Blower speeds & vents','Radio, screen & speakers','Bluetooth / CarPlay / USB','Backup camera','Wipers & washer','Horn','Steering wheel controls & column adjust','Heated / cooled seats','Sunroof','Glovebox & center console','Smell (smoke, mildew, pets)']},
+ {id:'fl',t:'Flood & water check',salv:1,items:[
+  'Silt or water line under carpet / in trunk','Rust on seat rails, pedal bolts, under dash','Musty smell or new carpet in an older car','Moisture in lights or gauges','Corrosion in connectors & fuse box']},
+ {id:'sr',t:'Airbags & SRS',items:[
+  'Driver airbag (not deployed, cover fits)','Passenger airbag & dash seam','Curtain & seat airbags','Knee airbags','Seatbelt pretensioners','SRS light clears after start']},
+ {id:'uh',t:'Under hood',items:[
+  'Engine oil level & condition','Coolant level & condition','Brake fluid','Transmission fluid','Power steering fluid','Washer fluid','Belts & pulleys','Hoses & clamps','Oil / coolant leaks','Battery, terminals & hold-down','Radiator, condenser & fans','Air intake & filter','Fuse box & wiring (no hacks)','Engine & trans mounts','Hood latch, hinges & struts','Cold start (smoke, noises)','Idle (no misfire, tick, knock)','OBD scan: codes & readiness']},
+ {id:'fr',t:'Frame & structure',items:[
+  'Radiator / core support','Front frame rails & aprons','Strut towers','Rear frame rails & trunk floor','Factory spot welds (no new welds)','Rocker panels & pillars','Front & rear subframes','Frame pull signs (clamp marks, kinks)']},
+ {id:'uc',t:'Undercarriage',items:[
+  'Front struts / shocks & springs','Control arms & ball joints','Bushings & sway bar links','Tie rods & steering rack','CV axles & boots','Driveshaft, carrier bearing & differential','Rear suspension','Wheel bearings & hubs','Exhaust, cats & muffler','Fuel lines & tank','Oil pan / trans pan leaks','Splash shields & covers','Underbody rust']},
+ {id:'sv',t:'Salvage damage assessment',salv:1,items:[
+  'Primary damage matches listing','Hidden secondary damage','Missing or stripped parts','Airbag modules deployed (list which)','Damage behind impact (radiator, A/C, mounts)','Suspension or wheel damage on impact side','Run & drive verified','Parts list & repair plan noted']},
+ {id:'rt',t:'Road test',items:[
+  'Start & idle','Acceleration & power','Transmission shifts','Brakes (pull, pulsation, noise)','Parking brake','Steering straight / alignment','Vibration or shake at speed','Wheel bearing noise','Suspension clunks / squeaks','Wind noise','Cruise control','Driver assist (lane keep, blind spot, collision)','Parking sensors','Warning lights while driving','Temp gauge stays normal']}
+];
+S.forEach(s=>{s.items=s.items.map(x=>{const a=Array.isArray(x)?x:[x];return{id:s.id+'-'+a[0].toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''),n:a[0],u:a[1],lo:a[2],hi:a[3]}})});
+
+const KEY='vehicle-inspection.v1',$=i=>document.getElementById(i);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=parseFloat(String(v??'').replace(/[^0-9.\-]/g,''));return isNaN(n)?0:n};
+const money=n=>'$'+Math.round(n).toLocaleString();
+const today=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())};
+const framed=(()=>{try{return window.top!==window.self}catch(e){return true}})();
+let dl=null;try{window.claude?.use?.('downloads')?.then(x=>{dl=x}).catch(()=>{})}catch(e){}
+let st={list:{},cur:null},open=new Set(),secOpen=new Set(['id']),saveT;
+
+const blank=()=>({id:Date.now().toString(36),created:Date.now(),info:{type:'retail',date:today()},r:{},notes:'',decision:'',maxbid:'',sign:''});
+const cur=()=>st.list[st.cur];
+const secs=ins=>S.filter(s=>!s.salv||ins.info.type==='salvage');
+const rec=(id)=>{const ins=cur();return ins.r[id]||(ins.r[id]={})};
+function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){note('Storage is full on this device. Remove some photos or delete old inspections, then keep going.')}},300)}
+function flush(){clearTimeout(saveT);try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+addEventListener('pagehide',flush);document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+function note(t){$('noteT').textContent=t;$('note').hidden=false}
+$('noteX').onclick=()=>{$('note').hidden=true};
+
+function label(ins){const i=ins.info;const car=[i.year,i.make,i.model].filter(Boolean).join(' ')||'Untitled';const v=i.vin?' · …'+String(i.vin).slice(-6):'';return car+v+' · '+(i.date||'')}
+function renderPick(){const ids=Object.keys(st.list).sort((a,b)=>st.list[b].created-st.list[a].created);$('pick').innerHTML=ids.map(id=>`<option value="${esc(id)}"${id===st.cur?' selected':''}>${esc(label(st.list[id]))}</option>`).join('')}
+
+function renderInfo(){const ins=cur();document.querySelectorAll('[data-type]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.type===ins.info.type));document.querySelectorAll('[data-k]').forEach(e=>{e.value=ins.info[e.dataset.k]??''});$('f-notes').value=ins.notes||'';$('f-decision').value=ins.decision||'';$('f-maxbid').value=ins.maxbid||'';$('f-sign').value=ins.sign||''}
+
+function lowCls(it,v){if(v===''||v==null)return'';const n=num(v);return(it.lo!=null&&n<=it.lo)||(it.hi!=null&&n>=it.hi)?' low':''}
+function itemHTML(it){const r=cur().r[it.id]||{};const has=r.note||r.cost||(r.ph&&r.ph.length);const show=open.has(it.id)||r.s==='f'||has;
+ return `<div class="it${r.s?' s-'+r.s:''}" data-id="${it.id}"><div class="nm">${esc(it.n)}</div><div class="ctl">${it.u?`<span class="meas"><input class="mv${lowCls(it,r.m)}" id="m-${it.id}" inputmode="decimal" value="${esc(r.m??'')}" aria-label="${esc(it.n)} reading">${esc(it.u)}</span>`:''}<div class="seg"><button data-s="p">Pass</button><button data-s="f">Fail</button><button data-s="n">N/A</button></div><button class="more${has?' has':''}" aria-expanded="${show}">Note</button></div>${show?`<div class="det"><textarea class="nt" id="n-${it.id}" placeholder="Notes">${esc(r.note||'')}</textarea><div class="side"><span class="cost">$<input class="cs" id="c-${it.id}" inputmode="decimal" placeholder="Repair cost" value="${esc(r.cost||'')}"></span><label class="ph">Add photo<input type="file" accept="image/*" multiple class="pf"></label></div>${r.ph&&r.ph.length?`<div class="thumbs">${r.ph.map((p,i)=>`<div><img src="${p}" alt="Photo ${i+1}"><button class="rp" data-i="${i}" aria-label="Remove photo">×</button></div>`).join('')}</div>`:''}</div>`:''}</div>`}
+function secCount(s){const r=cur().r;let d=0,f=0;s.items.forEach(it=>{const x=r[it.id];if(x&&x.s)d++;if(x&&x.s==='f')f++});return `${d}/${s.items.length}${f?` · <span class="cf">${f} fail</span>`:''}`}
+function secHTML(s){return `<details class="sec" data-sec="${s.id}"${secOpen.has(s.id)?' open':''}><summary><h2>${esc(s.t)}</h2>${s.salv?'<span class="tag">Salvage</span>':''}<span class="sc">${secCount(s)}</span><span class="chev"></span></summary><button class="allp">Mark the rest Pass</button>${s.items.map(itemHTML).join('')}</details>`}
+function renderList(){$('list').innerHTML=secs(cur()).map(secHTML).join('')}
+function renderSec(id){const s=S.find(x=>x.id===id);const el=document.querySelector(`[data-sec="${id}"]`);if(!el)return;const y=window.scrollY;el.outerHTML=secHTML(s);window.scrollTo(0,y)}
+
+function tally(){const ins=cur();let p=0,f=0,n=0,t=0,cost=0;const fl=[];secs(ins).forEach(s=>s.items.forEach(it=>{t++;const r=ins.r[it.id];if(!r)return;if(r.s==='p')p++;if(r.s==='f'){f++;fl.push([s,it,r])}if(r.s==='n')n++;cost+=num(r.cost)}));return{p,f,n,t,u:t-p-f-n,cost,fl}}
+function renderSum(){const ins=cur(),k=tally();
+ $('prog').innerHTML=`<i style="width:${k.p/k.t*100}%;background:var(--pass)"></i><i style="width:${k.f/k.t*100}%;background:var(--fail)"></i><i style="width:${k.n/k.t*100}%;background:var(--na)"></i>`;
+ $('counts').innerHTML=`<b class="cp">${k.p}</b> pass · <b class="cf">${k.f}</b> fail · <b class="cn">${k.n}</b> N/A · ${k.u} left`;
+ const price=num(ins.info.price),val=num(ins.info.value),all=price+k.cost;
+ $('big').innerHTML=`<div><span>Failed items</span><b class="cf">${k.f}</b></div><div><span>Repair estimate</span><b>${money(k.cost)}</b></div><div><span>Price + repairs</span><b>${money(all)}</b></div><div><span>Est. profit</span><b style="color:${val-all<0?'var(--fail)':'var(--pass)'}">${val?money(val-all):'—'}</b></div>`;
+ $('fails').innerHTML=k.fl.length?k.fl.map(([s,it,r])=>`<li><div>${esc(it.n)}<small>${esc(s.t)}${r.note?' · '+esc(r.note):''}</small></div><b>${r.cost?money(num(r.cost)):''}</b></li>`).join(''):'<li><span style="color:var(--mute)">No failed items yet.</span></li>';
+ document.querySelectorAll('[data-sec]').forEach(el=>{const s=S.find(x=>x.id===el.dataset.sec);el.querySelector('.sc').innerHTML=secCount(s)})}
+
+function renderAll(){renderPick();renderInfo();renderList();renderSum()}
+
+/* events */
+document.querySelectorAll('[data-type]').forEach(b=>b.onclick=()=>{cur().info.type=b.dataset.type;save();renderAll()});
+document.querySelectorAll('[data-k]').forEach(e=>e.addEventListener('input',()=>{cur().info[e.dataset.k]=e.value;save();renderSum();if(/year|make|model|vin|date/.test(e.dataset.k))renderPick()}));
+$('f-notes').oninput=e=>{cur().notes=e.target.value;save()};
+$('f-decision').onchange=e=>{cur().decision=e.target.value;save()};
+$('f-maxbid').oninput=e=>{cur().maxbid=e.target.value;save()};
+$('f-sign').oninput=e=>{cur().sign=e.target.value;save()};
+$('pick').onchange=e=>{st.cur=e.target.value;open.clear();save();renderAll()};
+$('new').onclick=()=>{const b=blank();const prev=cur();if(prev)b.info.insp=prev.info.insp||'';st.list[b.id]=b;st.cur=b.id;open.clear();secOpen=new Set(['id']);save();renderAll();window.scrollTo(0,0)};
+let delArm=0;$('del').onclick=e=>{if(Date.now()-delArm>3000){delArm=Date.now();e.target.textContent='Tap again to delete';setTimeout(()=>{e.target.textContent='Delete this inspection'},3000);return}delete st.list[st.cur];const ids=Object.keys(st.list);if(!ids.length){const b=blank();st.list[b.id]=b;ids.push(b.id)}st.cur=ids[0];e.target.textContent='Delete this inspection';save();renderAll()};
+
+const L=$('list');
+L.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.sec){d.open?secOpen.add(d.dataset.sec):secOpen.delete(d.dataset.sec)}},true);
+L.addEventListener('click',e=>{const row=e.target.closest('.it'),sec=e.target.closest('[data-sec]');
+ if(e.target.classList.contains('allp')&&sec){const s=S.find(x=>x.id===sec.dataset.sec);s.items.forEach(it=>{const r=rec(it.id);if(!r.s)r.s='p'});save();renderSec(s.id);renderSum();return}
+ if(!row)return;const id=row.dataset.id;
+ const sb=e.target.closest('[data-s]');if(sb){const r=rec(id);r.s=r.s===sb.dataset.s?undefined:sb.dataset.s;save();renderSec(sec.dataset.sec);renderSum();return}
+ if(e.target.classList.contains('more')){open.has(id)?open.delete(id):open.add(id);const r=cur().r[id];if(!open.has(id)&&r&&r.s==='f'){}renderSec(sec.dataset.sec);if(open.has(id))setTimeout(()=>{const t=$('n-'+id);t&&t.focus()},0);return}
+ if(e.target.classList.contains('rp')){const r=rec(id);r.ph.splice(+e.target.dataset.i,1);save();renderSec(sec.dataset.sec);return}
+});
+L.addEventListener('input',e=>{const row=e.target.closest('.it');if(!row)return;const id=row.dataset.id,r=rec(id);
+ if(e.target.classList.contains('nt'))r.note=e.target.value;
+ else if(e.target.classList.contains('cs')){r.cost=e.target.value;renderSum()}
+ else if(e.target.classList.contains('mv')){r.m=e.target.value;const it=S.flatMap(s=>s.items).find(x=>x.id===id);e.target.className='mv'+lowCls(it,r.m)}
+ else return;open.add(id);save()});
+function shrink(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),img=new Image();img.onload=()=>{const k=Math.min(1,900/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.6))};img.onerror=()=>{URL.revokeObjectURL(u);rej()};img.src=u})}
+L.addEventListener('change',async e=>{if(!e.target.classList.contains('pf'))return;const row=e.target.closest('.it'),sec=e.target.closest('[data-sec]'),r=rec(row.dataset.id);r.ph=r.ph||[];for(const f of e.target.files){try{r.ph.push(await shrink(f))}catch(x){note('That photo could not be read.')}}open.add(row.dataset.id);save();renderSec(sec.dataset.sec)});
+
+/* backup */
+$('backup').onclick=()=>{if(framed){if(!dl){note('Downloads are not available in this view.');return}dl.save({filename:'inspections-backup-'+today()+'.json',data:JSON.stringify(st)}).then(()=>note('Backup saved.')).catch(e=>{if(e&&e.code!=='declined')note('The backup could not be saved here.')});return}const b=new Blob([JSON.stringify(st)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='inspections-backup-'+today()+'.json';document.body.appendChild(a);a.click();a.remove()};
+$('restore').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{const d=JSON.parse(t);if(!d.list)throw 0;Object.assign(st.list,d.list);st.cur=st.cur||Object.keys(st.list)[0];save();renderAll();note('Backup restored.')}).catch(()=>note('That file is not an inspection backup.'));e.target.value=''};
+
+/* PDF report */
+function buildReport(){const ins=cur(),i=ins.info,k=tally();const T={p:'Pass',f:'FAIL',n:'N/A'};const car=[i.year,i.make,i.model,i.trim].filter(Boolean).join(' ')||'Vehicle';
+ const kv=[['VIN',i.vin],['Mileage',i.miles],['Stock / Lot',i.lot],['Source',i.source],['Title',i.title],['Tire size',i.tires],['Inspector',i.insp],['Date',i.date],['Type',i.type==='salvage'?'Salvage':'Clean / retail'],['Price / bid',i.price&&money(num(i.price))],['Est. resale',i.value&&money(num(i.value))],['Decision',ins.decision]];
+ let h=`<h1>Vehicle inspection: ${esc(car)}</h1><table class="kv">`;for(let x=0;x<kv.length;x+=3)h+='<tr>'+kv.slice(x,x+3).map(([a,b])=>`<td>${a}</td><td><b>${esc(b||'—')}</b></td>`).join('')+'</tr>';h+='</table>';
+ const all=num(i.price)+k.cost;
+ h+=`<h2>Result</h2><table class="kv"><tr><td>Passed</td><td><b>${k.p}</b></td><td>Failed</td><td class="F">${k.f}</td><td>N/A</td><td><b>${k.n}</b></td></tr><tr><td>Not checked</td><td><b>${k.u}</b></td><td>Repair estimate</td><td><b>${money(k.cost)}</b></td><td>Price + repairs</td><td><b>${money(all)}</b></td></tr><tr><td>Est. profit</td><td><b>${num(i.value)?money(num(i.value)-all):'—'}</b></td><td>Max bid</td><td><b>${esc(ins.maxbid?money(num(ins.maxbid)):'—')}</b></td><td></td><td></td></tr></table>`;
+ if(k.fl.length){h+='<h2>Failed items</h2><table><tr><th>Item</th><th>Section</th><th>Notes</th><th>Cost</th></tr>';k.fl.forEach(([s,it,r])=>{h+=`<tr><td class="F">${esc(it.n)}${r.m?' ('+esc(r.m)+esc(it.u)+')':''}</td><td>${esc(s.t)}</td><td>${esc(r.note||'')}${r.ph&&r.ph.length?'<br>'+r.ph.map(p=>`<img src="${p}" alt="">`).join(''):''}</td><td>${r.cost?money(num(r.cost)):''}</td></tr>`});h+='</table>'}
+ h+='<h2>Full checklist</h2>';secs(ins).forEach(s=>{h+=`<h3>${esc(s.t)}</h3><table>`;s.items.forEach(it=>{const r=ins.r[it.id]||{};h+=`<tr><td style="width:46%">${esc(it.n)}</td><td style="width:10%" class="${r.s==='f'?'F':r.s==='p'?'P':''}">${r.s?T[r.s]:'—'}</td><td style="width:10%">${r.m?esc(r.m)+esc(it.u):''}</td><td>${r.s!=='f'?esc(r.note||''):r.note?'see above':''}${r.s!=='f'&&r.ph&&r.ph.length?'<br>'+r.ph.map(p=>`<img src="${p}" alt="">`).join(''):''}</td></tr>`});h+='</table>'});
+ if(ins.notes)h+=`<h2>Notes</h2><p>${esc(ins.notes).replace(/\n/g,'<br>')}</p>`;
+ h+=`<p style="margin-top:18px">I verify all items listed above have been inspected.</p><div class="sig"><div>Signature: ${esc(ins.sign||'')}</div><div>Date: ${esc(i.date||'')}</div></div>`;
+ $('report').innerHTML=h}
+function loadLib(){return window.html2pdf?Promise.resolve():new Promise((res,rej)=>{const x=document.createElement('script');x.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';x.onload=res;x.onerror=rej;document.head.appendChild(x)})}
+function pdfName(){const i=cur().info;return ['Inspection',i.year,i.make,i.model,i.vin&&String(i.vin).slice(-6)].filter(Boolean).join(' ')}
+let busy=false;
+$('pdf').onclick=async()=>{buildReport();
+ if(!framed){const t=document.title;document.title=pdfName();window.print();document.title=t;return}
+ if(!dl){note('PDF export is not available in this view. Open the page in your browser while signed in to Claude.');return}
+ if(busy)return;busy=true;const b=$('pdf'),lbl=b.textContent;b.textContent='Making PDF…';
+ try{await loadLib();const el=document.createElement('div');el.className='rep';el.style.width='740px';el.style.padding='4px';el.innerHTML=$('report').innerHTML;
+  const blob=await html2pdf().set({margin:[10,10,12,10],image:{type:'jpeg',quality:.9},html2canvas:{scale:2,backgroundColor:'#ffffff'},jsPDF:{unit:'mm',format:'letter'},pagebreak:{mode:['css','legacy'],avoid:['tr','h2','h3']}}).from(el).outputPdf('blob');
+  b.textContent=lbl;await dl.save({filename:pdfName()+'.pdf',data:blob});note('PDF saved.')}
+ catch(e){if(!(e&&e.code==='declined'))note(e&&e.code==='host_unavailable'?'This app cannot save files. Open the page in your phone browser instead.':'The PDF could not be made. Check your connection and try again.')}
+ finally{b.textContent=lbl;busy=false}};
+
+/* boot */
+function start(d){if(d&&d.list&&Object.keys(d.list).length)st=d;else{try{const s=JSON.parse(localStorage.getItem(KEY)||'null');if(s&&s.list)st=s}catch(e){}}
+ if(!st.cur||!st.list[st.cur]){const ids=Object.keys(st.list);if(ids.length)st.cur=ids[0];else{const b=blank();st.list[b.id]=b;st.cur=b.id}}
+ window.claude?.hot?.snapshot?.(()=>st);renderAll()}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
